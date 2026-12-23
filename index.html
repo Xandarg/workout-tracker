@@ -513,19 +513,21 @@
         };
       }
 
-      // Find most recent completed (non-skipped) set for an exercise prior to targetWeekIdx
-      function getPreviousPerformance(exId, beforeWeekIdx) {
-        for (let w = beforeWeekIdx - 1; w >= 0; w--) {
+      // Find most recent completed (non-skipped) set for an exercise up to and including weekIdx/dayIdx,
+      // searching chronologically backward: same week first (days before dayIdx), then previous weeks
+      function getPreviousPerformance(exId, weekIdx, dayIdx) {
+        for (let w = weekIdx; w >= 0; w--) {
           const week = state.weeks[w];
           if (!week) continue;
-          for (let d = 0; d < week.days.length; d++) {
+          const startDay = w === weekIdx ? dayIdx - 1 : week.days.length - 1;
+          for (let d = startDay; d >= 0; d--) {
             const ex = week.days[d].exercises.find((e) => e.id === exId);
             if (!ex) continue;
-            // Walk sets from last to first to find last logged set
             for (let s = ex.sets.length - 1; s >= 0; s--) {
               if (ex.sets[s].status === 'logged') {
                 return {
                   weekNumber: week.weekNumber,
+                  dayNumber: week.days[d].dayNumber,
                   weight: ex.sets[s].weight,
                   reps: ex.sets[s].reps,
                   rir: ex.sets[s].selectedRir
@@ -542,12 +544,15 @@
         const day = state.weeks[weekIdx]?.days[dayIdx];
         if (!day) return;
         day.exercises.forEach((ex) => {
-          const prev = getPreviousPerformance(ex.id, weekIdx);
+          const prev = getPreviousPerformance(ex.id, weekIdx, dayIdx);
           if (prev) {
             ex.sets.forEach((s) => {
               if (s.status === 'pending') {
                 s.weight = prev.weight;
                 s.reps = prev.reps;
+                if (prev.rir !== undefined && prev.rir !== null) {
+                  s.selectedRir = prev.rir;
+                }
               }
             });
           }
@@ -854,7 +859,7 @@
         const ex = day.exercises[state.activeExIdx] || day.exercises[0];
         const set = ex.sets[state.activeSetIdx] || ex.sets[0];
         const inc = ex.increment || 2.5;
-        const prev = getPreviousPerformance(ex.id, state.currentWeekIdx);
+        const prev = getPreviousPerformance(ex.id, state.currentWeekIdx, state.currentDayIdx);
         const totalSetsForEx = ex.sets.length;
 
         const rirOptions = [0, 1, 2, '3+'];
@@ -904,7 +909,7 @@
                 ${ex.muscles ? `<span>${ex.muscles}</span>` : ''}
                 ${
                   prev
-                    ? `<span class="text-[#d17857] tabular-nums">Last week (W${prev.weekNumber}): ${prev.weight}×${prev.reps}${prev.rir !== null ? ` @ RIR ${prev.rir}` : ''}</span>`
+                    ? `<span class="text-[#d17857] tabular-nums">Last (W${prev.weekNumber}·D${prev.dayNumber}): ${prev.weight}×${prev.reps}${prev.rir !== null ? ` @ RIR ${prev.rir}` : ''}</span>`
                     : ''
                 }
               </div>
@@ -1023,6 +1028,11 @@
         // Log Set
         document.getElementById('logSetBtn').addEventListener('click', () => {
           set.status = 'logged';
+          for (let i = state.activeSetIdx + 1; i < ex.sets.length; i++) {
+            if (ex.sets[i].status === 'pending') {
+              ex.sets[i].weight = set.weight;
+            }
+          }
           set.loggedAt = new Date().toISOString();
           resetAndStartTimer();
           moveToNextPendingSet();
