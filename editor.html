@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workout Template Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-base: #0f1115;
+      --bg-card: #171a21;
+      --bg-panel: #12151b;
+      --bg-elevated: #1d212a;
+      --border-hairline: #262b36;
+      --text-primary: #f0f2f5;
+      --text-muted: #8b93a5;
+      --text-dim: #5d6575;
+      --accent: #c46846;
+      --accent-hover: #d17857;
+      --accent-tint: rgba(196, 104, 70, 0.14);
+      --accent-border: rgba(196, 104, 70, 0.38);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #090b0e;
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .tap-scale {
+      transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .tap-scale:active { transform: scale(0.97); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Custom subtle scrollbars for desktop panels */
+    .soft-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .soft-scroll::-webkit-scrollbar-track { background: transparent; }
+    .soft-scroll::-webkit-scrollbar-thumb { background: #262b36; border-radius: 999px; }
+    .soft-scroll::-webkit-scrollbar-thumb:hover { background: #394152; }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 0.45; }
+  </style>
+</head>
+<body class="bg-[#0b0d11] text-[#f0f2f5] min-h-screen flex flex-col">
+
+  <!-- Top Toolbar -->
+  <header class="sticky top-0 z-30 bg-[#0f1115]/95 backdrop-blur-md border-b border-[#262b36]">
+    <div class="max-w-[1440px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-[rgba(196,104,70,0.16)] border border-[rgba(196,104,70,0.4)] flex items-center justify-center shrink-0">
+          <div class="w-2.5 h-2.5 rounded-full bg-[#c46846]"></div>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold tracking-tight text-[#f0f2f5] truncate">Template Editor</h1>
+          <div class="flex items-center gap-2 text-[11px] text-[#8b93a5]">
+            <span id="statusBadge" class="inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#5d6575]"></span>
+              New Template Mode
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Import JSON -->
+        <label class="tap-scale cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171a21] border border-[#262b36] hover:border-[rgba(196,104,70,0.45)] text-xs font-medium text-[#f0f2f5]">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-[#d17857]">
+            <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16" />
+          </svg>
+          Import JSON
+          <input id="importFileInput" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <!-- Toggle Keep/Strip History (only visible when a backup with history is loaded) -->
+        <button
+          id="historyModeBtn"
+          class="hidden tap-scale inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[rgba(196,104,70,0.12)] border border-[rgba(196,104,70,0.4)] text-xs font-medium text-[#e08c6d]"
+          title="Click to toggle between keeping your logged sets or exporting a clean blank template"
+        >
+          <span id="historyModeDot" class="w-2 h-2 rounded-full bg-[#c46846]"></span>
+          <span id="historyModeLabel">History: Preserved</span>
+        </button>
+
+        <!-- View Raw JSON -->
+        <button
+          id="rawJsonBtn"
+          class="tap-scale inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#171a21] border border-[#262b36] hover:border-[#394152] text-xs font-medium text-[#cbd5e1]"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"></polyline>
+            <polyline points="8 6 2 12 8 18"></polyline>
+          </svg>
+          JSON
+        </button>
+
+        <!-- Export JSON -->
+        <button
+          id="exportBtn"
+          class="tap-scale inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#c46846] hover:bg-[#d17857] text-xs font-semibold text-[#f0f2f5] shadow-[0_6px_18px_-6px_rgba(196,104,70,0.5)]"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4v12m0 0l-4-4m4 4l4-4M4 20h16" />
+          </svg>
+          <span id="exportBtnLabel">Export Template</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <div class="flex-1 max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 lg:p-5">
+
+    <!-- LEFT SIDEBAR: Program Settings & Days List -->
+    <aside class="lg:col-span-3 flex flex-col gap-4">
+      <!-- Program Settings Card -->
+      <section class="bg-[#171a21] border border-[#262b36] rounded-2xl p-4">
+        <div class="text-[10.5px] font-semibold tracking-[0.12em] uppercase text-[#8b93a5] mb-3">Program Settings</div>
+
+        <label class="block mb-3">
+          <span class="block text-[11px] text-[#8b93a5] mb-1">Program Name</span>
+          <input
+            id="programNameInput"
+            type="text"
+            class="w-full px-3 py-2 rounded-xl bg-[#12151b] border border-[#262b36] focus:border-[#c46846] focus:outline-none text-xs font-medium text-[#f0f2f5]"
+          />
+        </label>
+
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] text-[#8b93a5]">Weeks &amp; Sets/Exercise</span>
+          <div class="flex items-center gap-1">
+            <button id="removeWeekBtn" class="tap-scale w-6 h-6 rounded-lg bg-[#12151b] border border-[#262b36] text-[#8b93a5] hover:text-[#f0f2f5] text-xs font-semibold">−</button>
+            <span id="weekCountLabel" class="w-6 text-center text-xs font-semibold tabular-nums text-[#f0f2f5]">5</span>
+            <button id="addWeekBtn" class="tap-scale w-6 h-6 rounded-lg bg-[#12151b] border border-[#262b36] text-[#8b93a5] hover:text-[#f0f2f5] text-xs font-semibold">+</button>
+          </div>
+        </div>
+
+        <div id="weeklySetsGrid" class="flex flex-wrap gap-1.5 mt-2"></div>
+        <p class="text-[10px] text-[#5d6575] mt-2">W1 set to 1 set is automatically badged as Deload.</p>
+      </section>
+
+      <!-- Days List Card -->
+      <section class="bg-[#171a21] border border-[#262b36] rounded-2xl p-4 flex-1 flex flex-col min-h-[260px]">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-[10.5px] font-semibold tracking-[0.12em] uppercase text-[#8b93a5]">Training Days</span>
+          <button
+            id="addDayBtn"
+            class="tap-scale px-2.5 py-1 rounded-lg bg-[rgba(196,104,70,0.14)] border border-[rgba(196,104,70,0.38)] text-[#e08c6d] text-[11px] font-semibold hover:bg-[rgba(196,104,70,0.22)]"
+          >
+            + Add Day
+          </button>
+        </div>
+
+        <div id="daysList" class="flex flex-col gap-1.5 soft-scroll overflow-y-auto flex-1 pr-0.5"></div>
+      </section>
+    </aside>
+
+    <!-- CENTER: Active Day Exercise Editor -->
+    <main class="lg:col-span-6 flex flex-col gap-4">
+      <div class="bg-[#171a21] border border-[#262b36] rounded-2xl p-4 lg:p-5 flex-1 flex flex-col">
+        <!-- Day Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[#222731]">
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span id="activeDayBadge" class="px-2.5 py-1 rounded-lg bg-[rgba(196,104,70,0.14)] border border-[rgba(196,104,70,0.38)] text-[#d17857] text-[11px] font-semibold tabular-nums shrink-0">D1</span>
+            <input
+              id="activeDayTitleInput"
+              type="text"
+              class="flex-1 min-w-0 bg-transparent text-lg font-semibold text-[#f0f2f5] focus:outline-none border-b border-transparent focus:border-[#c46846] px-1 py-0.5"
+              placeholder="Day title"
+            />
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="duplicateDayBtn" title="Duplicate this day" class="tap-scale px-2.5 py-1.5 rounded-lg bg-[#12151b] border border-[#262b36] hover:border-[#394152] text-[11px] font-medium text-[#cbd5e1]">
+              Duplicate
+            </button>
+            <button id="deleteDayBtn" title="Delete this day" class="tap-scale px-2.5 py-1.5 rounded-lg bg-[#12151b] border border-[#262b36] hover:border-red-500/40 text-[11px] font-medium text-[#8b93a5] hover:text-red-400">
+              Delete
+            </button>
+          </div>
+        </div>
+
+        <!-- Exercise Cards -->
+        <div id="exercisesList" class="flex flex-col gap-3 flex-1"></div>
+
+        <!-- Add Exercise Button -->
+        <button
+          id="addExerciseBtn"
+          class="tap-scale mt-4 w-full py-3 rounded-2xl border border-dashed border-[#343b49] hover:border-[#c46846] bg-[#12151b] hover:bg-[rgba(196,104,70,0.06)] text-xs font-semibold text-[#8b93a5] hover:text-[#e08c6d] flex items-center justify-center gap-2"
+        >
+          <span class="text-base leading-none">+</span> Add Exercise to Day
+        </button>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: Live Queue Preview & Tips -->
+    <aside class="lg:col-span-3 flex flex-col gap-4">
+      <section class="bg-[#171a21] border border-[#262b36] rounded-2xl p-4 flex flex-col">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-[10.5px] font-semibold tracking-[0.12em] uppercase text-[#8b93a5]">Live Queue Preview</span>
+          <select id="previewWeekSelect" class="px-2 py-1 rounded-lg bg-[#12151b] border border-[#262b36] text-[10.5px] font-medium text-[#cbd5e1] focus:outline-none focus:border-[#c46846]"></select>
+        </div>
+        <p class="text-[10.5px] text-[#5d6575] mb-3">Exact alternating order your phone app will run.</p>
+        <div id="queuePreview" class="flex flex-col gap-1.5 max-h-[420px] soft-scroll overflow-y-auto pr-0.5"></div>
+      </section>
+
+      <!-- History / Autofill Guide -->
+      <section class="bg-[#12151b] border border-[#222731] rounded-2xl p-4 text-[11px] text-[#8b93a5] leading-relaxed">
+        <div class="text-[10px] font-semibold tracking-[0.12em] uppercase text-[#d17857] mb-1.5">How Autofill Links Days</div>
+        <p class="mb-2">Exercises with the <span class="text-[#f0f2f5] font-medium">same ID</span> across multiple days (e.g. <code class="text-[#e08c6d] bg-[#171a21] px-1 rounded">bfr-db-curl</code>) share weight, reps &amp; RIR history chronologically.</p>
+        <p>When editing a <span class="text-[#f0f2f5] font-medium">full backup JSON</span>, keeping an exercise's ID preserves its logged sets. Changing its ID treats it as a brand-new movement.</p>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Copy Exercise to Another Day Modal -->
+  <div id="copyModal" class="hidden fixed inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-[340px] bg-[#171a21] border border-[#262b36] rounded-2xl p-5 shadow-2xl">
+      <h3 class="text-sm font-semibold text-[#f0f2f5] mb-1">Copy Exercise To Day</h3>
+      <p id="copyModalSubtitle" class="text-[11px] text-[#8b93a5] mb-4"></p>
+      <div id="copyTargetList" class="flex flex-col gap-1.5 max-h-[260px] overflow-y-auto soft-scroll mb-4"></div>
+      <button id="copyModalCancel" class="tap-scale w-full py-2.5 rounded-xl bg-[#1d212a] text-[#8b93a5] hover:text-[#f0f2f5] text-xs font-medium">Cancel</button>
+    </div>
+  </div>
+
+  <!-- Raw JSON Preview Modal -->
+  <div id="rawModal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-[2px] z-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-[780px] max-h-[85vh] bg-[#171a21] border border-[#262b36] rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#262b36] bg-[#12151b]">
+        <div>
+          <h3 class="text-sm font-semibold text-[#f0f2f5]">Live JSON Output</h3>
+          <p id="rawModalSubtitle" class="text-[11px] text-[#8b93a5]"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="copyRawJsonBtn" class="tap-scale px-3 py-1.5 rounded-lg bg-[#1d212a] border border-[#262b36] text-[11px] font-medium text-[#f0f2f5]">Copy JSON</button>
+          <button id="closeRawModalBtn" class="tap-scale w-8 h-8 rounded-full bg-[#1d212a] text-[#8b93a5] hover:text-[#f0f2f5] flex items-center justify-center">✕</button>
+        </div>
+      </div>
+      <pre id="rawJsonPre" class="flex-1 overflow-auto p-4 text-[11.5px] leading-relaxed text-[#cbd5e1] bg-[#0f1115] soft-scroll m-0"></pre>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none opacity-0 translate-y-2 transition-all duration-200 fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1d212a] border border-[rgba(196,104,70,0.45)] text-[#f0f2f5] text-xs font-medium shadow-xl whitespace-nowrap"></div>
+
+  <script>
+    (() => {
+      // Starter template matching the tracker schema
+      const STARTER_PROGRAM = {
+        name: '3D Arms & Traps — 7-Day',
+        weeks: 5,
+        weeklySets: [1, 2, 3, 3, 4],
+        days: [
+          {
+            dayNumber: 1,
+            title: 'DAY 1',
+            exercises: [
+              { id: 'd1-db-lat', name: 'DB Lateral Raise', short: 'DB Lat', muscles: 'S. Delt, Trap', group: 'PAIR A', pairId: 'A', defaultWeight: 20, defaultReps: 12, increment: 2.5, rir: true },
+              { id: 'd1-cable-curl', name: 'Cable Curl', short: 'C. Curl', muscles: 'Bicep', group: 'PAIR A', pairId: 'A', defaultWeight: 35, defaultReps: 12, increment: 2.5, rir: true },
+              { id: 'd1-cable-shrug', name: 'Cable Shrug', short: 'Shrug', muscles: 'Trap', group: 'PAIR B', pairId: 'B', defaultWeight: 70, defaultReps: 12, increment: 5, rir: true },
+              { id: 'd1-skull', name: 'Skull Crusher', short: 'Skull', muscles: 'Tricep', group: 'PAIR B', pairId: 'B', defaultWeight: 65, defaultReps: 10, increment: 2.5, rir: true },
+              { id: 'd1-deadlift', name: "Deadlift (strap'd, pyramid)", short: 'Deadlift', muscles: 'Trap, Hinge', group: 'STRAIGHT', pairId: null, defaultWeight: 225, defaultReps: 6, increment: 5, rir: true }
+            ]
+          },
+          {
+            dayNumber: 2,
+            title: 'DAY 2',
+            exercises: [
+              { id: 'bfr-db-curl', name: 'BFR DB Curl', short: 'BFR Curl', muscles: 'Bicep', group: 'PAIR A', pairId: 'A', defaultWeight: 15, defaultReps: 15, increment: 2.5, rir: true },
+              { id: 'bfr-db-kick', name: 'BFR DB Tricep Kickback', short: 'BFR Kick', muscles: 'Tricep', group: 'PAIR A', pairId: 'A', defaultWeight: 12.5, defaultReps: 15, increment: 2.5, rir: true }
+            ]
+          }
+        ]
+      };
+
+      // Editor State
+      let program = JSON.parse(JSON.stringify(STARTER_PROGRAM));
+      let loadedBackupState = null; // Holds full tracker state when a backup JSON is imported
+      let preserveHistory = true;   // When true and loadedBackupState exists, export merges edits back into history
+      let activeDayIdx = 0;
+      let previewWeekIdx = 0;
+      let copySource = null;
+
+      // DOM refs
+      const elStatusBadge = document.getElementById('statusBadge');
+      const elImportFileInput = document.getElementById('importFileInput');
+      const elHistoryModeBtn = document.getElementById('historyModeBtn');
+      const elHistoryModeDot = document.getElementById('historyModeDot');
+      const elHistoryModeLabel = document.getElementById('historyModeLabel');
+      const elRawJsonBtn = document.getElementById('rawJsonBtn');
+      const elExportBtn = document.getElementById('exportBtn');
+      const elExportBtnLabel = document.getElementById('exportBtnLabel');
+      const elProgramNameInput = document.getElementById('programNameInput');
+      const elRemoveWeekBtn = document.getElementById('removeWeekBtn');
+      const elAddWeekBtn = document.getElementById('addWeekBtn');
+      const elWeekCountLabel = document.getElementById('weekCountLabel');
+      const elWeeklySetsGrid = document.getElementById('weeklySetsGrid');
+      const elAddDayBtn = document.getElementById('addDayBtn');
+      const elDaysList = document.getElementById('daysList');
+      const elActiveDayBadge = document.getElementById('activeDayBadge');
+      const elActiveDayTitleInput = document.getElementById('activeDayTitleInput');
+      const elDuplicateDayBtn = document.getElementById('duplicateDayBtn');
+      const elDeleteDayBtn = document.getElementById('deleteDayBtn');
+      const elExercisesList = document.getElementById('exercisesList');
+      const elAddExerciseBtn = document.getElementById('addExerciseBtn');
+      const elPreviewWeekSelect = document.getElementById('previewWeekSelect');
+      const elQueuePreview = document.getElementById('queuePreview');
+      const elCopyModal = document.getElementById('copyModal');
+      const elCopyModalSubtitle = document.getElementById('copyModalSubtitle');
+      const elCopyTargetList = document.getElementById('copyTargetList');
+      const elCopyModalCancel = document.getElementById('copyModalCancel');
+      const elRawModal = document.getElementById('rawModal');
+      const elRawModalSubtitle = document.getElementById('rawModalSubtitle');
+      const elRawJsonPre = document.getElementById('rawJsonPre');
+      const elCopyRawJsonBtn = document.getElementById('copyRawJsonBtn');
+      const elCloseRawModalBtn = document.getElementById('closeRawModalBtn');
+      const elToast = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.remove('opacity-0', 'translate-y-2');
+        elToast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.remove('opacity-100', 'translate-y-0');
+          elToast.classList.add('opacity-0', 'translate-y-2');
+        }, 2200);
+      }
+
+      function slugify(str) {
+        return String(str || 'exercise')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 28) || 'exercise';
+      }
+
+      function autoShort(name) {
+        const clean = String(name || '').trim();
+        if (!clean) return 'Ex';
+        const words = clean.split(/\s+/);
+        if (words.length === 1) return clean.slice(0, 8);
+        return words.slice(0, 2).join(' ').slice(0, 10);
+      }
+
+      function renumberDays() {
+        program.days.forEach((d, idx) => {
+          const wasDefault = /^DAY\s+\d+$/i.test(d.title.trim());
+          d.dayNumber = idx + 1;
+          if (wasDefault) d.title = `DAY ${idx + 1}`;
+        });
+      }
+
+      function countLoggedSets(backupState) {
+        if (!backupState || !Array.isArray(backupState.weeks)) return 0;
+        let count = 0;
+        backupState.weeks.forEach((w) => {
+          w.days.forEach((d) => {
+            d.exercises.forEach((ex) => {
+              ex.sets.forEach((s) => {
+                if (s.status === 'logged') count++;
+              });
+            });
+          });
+        });
+        return count;
+      }
+
+      // Extract a clean program object from a full tracker backup state
+      function extractProgramFromBackup(backup) {
+        if (backup.program && Array.isArray(backup.program.days) && backup.program.days.length) {
+          return JSON.parse(JSON.stringify(backup.program));
+        }
+        // Fallback: reconstruct from weeks array
+        const w0 = backup.weeks[0];
+        return {
+          name: 'Imported Backup Program',
+          weeks: backup.weeks.length,
+          weeklySets: backup.weeks.map((w) => w.setCount || 3),
+          days: w0.days.map((d) => ({
+            dayNumber: d.dayNumber,
+            title: d.title,
+            exercises: d.exercises.map((ex) => ({
+              id: ex.id,
+              name: ex.name,
+              short: ex.short || autoShort(ex.name),
+              muscles: ex.muscles || '',
+              group: ex.group || 'STRAIGHT',
+              pairId: ex.pairId || null,
+              defaultWeight: ex.sets[0]?.weight ?? 0,
+              defaultReps: ex.sets[0]?.reps ?? 10,
+              increment: ex.increment || 2.5,
+              rir: ex.sets[0]?.rir !== false
+            }))
+          }))
+        };
+      }
+
+      // Merge edited program into existing backup history while keeping logged sets intact
+      function buildExportPayload() {
+        const cleanProgram = JSON.parse(JSON.stringify(program));
+
+        if (!loadedBackupState || !preserveHistory) {
+          return cleanProgram;
+        }
+
+        const merged = JSON.parse(JSON.stringify(loadedBackupState));
+        merged.program = cleanProgram;
+        const newWeeks = [];
+
+        for (let w = 0; w < cleanProgram.weeks; w++) {
+          const setCount = cleanProgram.weeklySets[w] || 3;
+          const oldWeek = merged.weeks[w] || null;
+
+          const newDays = cleanProgram.days.map((dayDef, dIdx) => {
+            // Match old day by dayNumber first, then index
+            const oldDay = oldWeek
+              ? (oldWeek.days.find((od) => od.dayNumber === dayDef.dayNumber) || oldWeek.days[dIdx] || null)
+              : null;
+
+            const newExercises = dayDef.exercises.map((exDef) => {
+              // Match old exercise strictly by ID so replaced movements start fresh
+              const oldEx = oldDay ? oldDay.exercises.find((oe) => oe.id === exDef.id) : null;
+              const sets = [];
+              for (let s = 0; s < setCount; s++) {
+                const oldSet = oldEx && oldEx.sets[s] ? oldEx.sets[s] : null;
+                if (oldSet && oldSet.status !== 'pending') {
+                  sets.push({
+                    ...oldSet,
+                    rir: exDef.rir !== false
+                  });
+                } else {
+                  sets.push({
+                    weight: oldSet ? oldSet.weight : (exDef.defaultWeight ?? 0),
+                    reps: oldSet ? oldSet.reps : (exDef.defaultReps ?? 10),
+                    rir: exDef.rir !== false,
+                    selectedRir: oldSet ? (oldSet.selectedRir ?? 1) : 1,
+                    status: 'pending',
+                    loggedAt: null
+                  });
+                }
+              }
+              return {
+                id: exDef.id,
+                name: exDef.name,
+                short: exDef.short || autoShort(exDef.name),
+                muscles: exDef.muscles || '',
+                group: exDef.group || 'STRAIGHT',
+                pairId: exDef.pairId || null,
+                increment: exDef.increment || 2.5,
+                sets
+              };
+            });
+
+            return {
+              dayNumber: dayDef.dayNumber,
+              title: dayDef.title,
+              status: oldDay ? oldDay.status : 'active',
+              exercises: newExercises
+            };
+          });
+
+          newWeeks.push({
+            weekNumber: w + 1,
+            isDeload: w === 0 && setCount === 1,
+            setCount,
+            days: newDays
+          });
+        }
+
+        merged.weeks = newWeeks;
+        merged.currentWeekIdx = Math.min(merged.currentWeekIdx || 0, Math.max(0, newWeeks.length - 1));
+        const curW = merged.weeks[merged.currentWeekIdx];
+        merged.currentDayIdx = Math.min(merged.currentDayIdx || 0, Math.max(0, curW.days.length - 1));
+        return merged;
+      }
+
+      // Same queue builder as index.html so preview matches phone tracker 1:1
+      function buildDayQueue(exercises, setCount) {
+        const queue = [];
+        let i = 0;
+        while (i < exercises.length) {
+          const ex = exercises[i];
+          if (ex.pairId) {
+            const groupIndices = [i];
+            let j = i + 1;
+            while (j < exercises.length && exercises[j].pairId === ex.pairId) {
+              groupIndices.push(j);
+              j++;
+            }
+            for (let s = 0; s < setCount; s++) {
+              groupIndices.forEach((exIdx) => queue.push({ exIdx, setIdx: s }));
+            }
+            i = j;
+          } else {
+            for (let s = 0; s < setCount; s++) {
+              queue.push({ exIdx: i, setIdx: s });
+            }
+            i++;
+          }
+        }
+        return queue;
+      }
+
+      function renderHeaderStatus() {
+        if (loadedBackupState) {
+          const loggedCount = countLoggedSets(loadedBackupState);
+          elHistoryModeBtn.classList.remove('hidden');
+          if (preserveHistory) {
+            elStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#c46846]"></span> Backup Loaded · ${loggedCount} logged set${loggedCount === 1 ? '' : 's'}`;
+            elHistoryModeLabel.textContent = 'History: Preserved';
+            elHistoryModeDot.style.backgroundColor = '#c46846';
+            elHistoryModeBtn.className = 'tap-scale inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[rgba(196,104,70,0.12)] border border-[rgba(196,104,70,0.4)] text-xs font-medium text-[#e08c6d]';
+            elExportBtnLabel.textContent = 'Export w/ History';
+          } else {
+            elStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#8b93a5]"></span> Clean Template Mode (history stripped)`;
+            elHistoryModeLabel.textContent = 'History: Stripped';
+            elHistoryModeDot.style.backgroundColor = '#5d6575';
+            elHistoryModeBtn.className = 'tap-scale inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#171a21] border border-[#262b36] text-xs font-medium text-[#8b93a5]';
+            elExportBtnLabel.textContent = 'Export Clean Template';
+          }
+        } else {
+          elHistoryModeBtn.classList.add('hidden');
+          elStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-[#5d6575]"></span> Template Mode`;
+          elExportBtnLabel.textContent = 'Export Template';
+        }
+      }
+
+      function renderProgramSettings() {
+        elProgramNameInput.value = program.name || '';
+        elWeekCountLabel.textContent = program.weeks;
+        elWeeklySetsGrid.innerHTML = program.weeklySets
+          .map((cnt, idx) => `
+            <div class="flex flex-col items-center bg-[#12151b] border border-[#262b36] rounded-xl px-2 py-1.5 min-w-[44px]">
+              <span class="text-[9.5px] font-semibold text-[#8b93a5] tabular-nums">W${idx + 1}${idx === 0 && cnt === 1 ? '*' : ''}</span>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                value="${cnt}"
+                data-week-idx="${idx}"
+                class="week-set-input w-9 mt-0.5 text-center bg-transparent text-xs font-semibold text-[#f0f2f5] focus:outline-none tabular-nums"
+              />
+            </div>
+          `)
+          .join('');
+
+        document.querySelectorAll('.week-set-input').forEach((inp) => {
+          inp.addEventListener('change', () => {
+            const idx = Number(inp.getAttribute('data-week-idx'));
+            const val = Math.max(1, Math.min(10, parseInt(inp.value, 10) || 1));
+            program.weeklySets[idx] = val;
+            renderProgramSettings();
+            renderQueuePreview();
+          });
+        });
+      }
+
+      function renderDaysList() {
+        elDaysList.innerHTML = program.days
+          .map((d, idx) => {
+            const active = idx === activeDayIdx;
+            return `
+              <button
+                data-day-idx="${idx}"
+                class="day-item tap-scale w-full text-left flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border ${
+                  active
+                    ? 'bg-[rgba(196,104,70,0.14)] border-[rgba(196,104,70,0.45)] text-[#f0f2f5]'
+                    : 'bg-[#12151b] border-[#262b36] text-[#8b93a5] hover:text-[#f0f2f5] hover:border-[#394152]'
+                }"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-[10.5px] font-semibold tabular-nums ${active ? 'text-[#e08c6d]' : 'text-[#5d6575]'}">D${d.dayNumber}</span>
+                  <span class="text-xs font-medium truncate">${d.title}</span>
+                </div>
+                <span class="text-[10px] tabular-nums text-[#5d6575] shrink-0">${d.exercises.length} ex</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        document.querySelectorAll('.day-item').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeDayIdx = Number(btn.getAttribute('data-day-idx'));
+            renderDaysList();
+            renderActiveDay();
+            renderQueuePreview();
+          });
+        });
+      }
+
+      function getAllUniqueIds() {
+        const map = new Map();
+        program.days.forEach((d) => {
+          d.exercises.forEach((ex) => {
+            if (!map.has(ex.id)) map.set(ex.id, ex.name);
+          });
+        });
+        return map;
+      }
+
+      function renderActiveDay() {
+        const day = program.days[activeDayIdx];
+        if (!day) return;
+
+        elActiveDayBadge.textContent = `D${day.dayNumber}`;
+        elActiveDayTitleInput.value = day.title;
+
+        const groupOptions = [
+          { value: 'PAIR A|A', label: 'PAIR A' },
+          { value: 'PAIR B|B', label: 'PAIR B' },
+          { value: 'PAIR C|C', label: 'PAIR C' },
+          { value: 'PAIR D|D', label: 'PAIR D' },
+          { value: 'STRAIGHT|', label: 'STRAIGHT' }
+        ];
+
+        const idCounts = {};
+        program.days.forEach((d) => d.exercises.forEach((e) => { idCounts[e.id] = (idCounts[e.id] || 0) + 1; }));
+
+        if (day.exercises.length === 0) {
+          elExercisesList.innerHTML = `<div class="py-12 text-center text-xs text-[#5d6575] border border-dashed border-[#262b36] rounded-2xl">No exercises yet. Click <span class="text-[#e08c6d]">+ Add Exercise to Day</span> below.</div>`;
+          return;
+        }
+
+        elExercisesList.innerHTML = day.exercises
+          .map((ex, idx) => {
+            const curGroupVal = `${ex.group || 'STRAIGHT'}|${ex.pairId || ''}`;
+            const sharedCount = idCounts[ex.id] || 1;
+            return `
+              <div class="bg-[#12151b] border border-[#262b36] rounded-2xl p-3.5 transition-colors hover:border-[#353d4d]">
+                <!-- Top Row: Index, Name, Actions -->
+                <div class="flex items-center gap-2 mb-3">
+                  <span class="w-6 h-6 rounded-lg bg-[#171a21] border border-[#262b36] flex items-center justify-center text-[10.5px] font-semibold text-[#8b93a5] tabular-nums shrink-0">${idx + 1}</span>
+                  <input
+                    type="text"
+                    value="${String(ex.name || '').replace(/"/g, '&quot;')}"
+                    data-ex-idx="${idx}"
+                    data-field="name"
+                    placeholder="Exercise name"
+                    class="ex-input flex-1 min-w-0 bg-transparent text-sm font-semibold text-[#f0f2f5] focus:outline-none border-b border-transparent focus:border-[#c46846] px-1 py-0.5"
+                  />
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-ex-idx="${idx}" class="ex-up-btn tap-scale w-7 h-7 rounded-lg bg-[#171a21] border border-[#262b36] text-[#8b93a5] hover:text-[#f0f2f5] text-xs disabled:opacity-30" ${idx === 0 ? 'disabled' : ''} title="Move up">↑</button>
+                    <button data-ex-idx="${idx}" class="ex-down-btn tap-scale w-7 h-7 rounded-lg bg-[#171a21] border border-[#262b36] text-[#8b93a5] hover:text-[#f0f2f5] text-xs disabled:opacity-30" ${idx === day.exercises.length - 1 ? 'disabled' : ''} title="Move down">↓</button>
+                    <button data-ex-idx="${idx}" class="ex-copy-btn tap-scale px-2 h-7 rounded-lg bg-[#171a21] border border-[#262b36] text-[#8b93a5] hover:text-[#e08c6d] text-[10.5px] font-medium" title="Copy to another day">Copy</button>
+                    <button data-ex-idx="${idx}" class="ex-del-btn tap-scale w-7 h-7 rounded-lg bg-[#171a21] border border-[#262b36] text-[#5d6575] hover:text-red-400 hover:border-red-500/40 text-xs" title="Remove exercise">✕</button>
+                  </div>
+                </div>
+
+                <!-- Grid of Fields -->
+                <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+                  <label class="sm:col-span-2">
+                    <span class="block text-[9.5px] uppercase tracking-[0.08em] text-[#5d6575] mb-1">Pair / Group</span>
+                    <select data-ex-idx="${idx}" class="ex-group-select w-full px-2.5 py-1.5 rounded-lg bg-[#171a21] border border-[#262b36] focus:border-[#c46846] focus:outline-none text-xs font-medium text-[#e08c6d]">
+                      ${groupOptions.map((o) => `<option value="${o.value}" ${o.value === curGroupVal ? 'selected' : ''}>${o.label}</option>`).join('')}
+                    </select>
+                  </label>
+
+                  <label>
+                    <span class="block text-[9.5px] uppercase tracking-[0.08em] text-[#5d6575] mb-1">Weight (lb)</span>
+                    <input type="number" step="any" value="${ex.defaultWeight ?? 0}" data-ex-idx="${idx}" data-field="defaultWeight" class="ex-input w-full px-2 py-1.5 rounded-lg bg-[#171a21] border border-[#262b36] focus:border-[#c46846] focus:outline-none text-xs text-[#f0f2f5] tabular-nums" />
+                  </label>
+
+                  <label>
+                    <span class="block text-[9.5px] uppercase tracking-[0.08em] text-[#5d6575] mb-1">Reps</span>
+                    <input type="number" step="1" value="${ex.defaultReps ?? 10}" data-ex-idx="${idx}" data-field="defaultReps" class="ex-input w-full px-2 py-1.5 rounded-lg bg-[#171a21] border border-[#262b36] focus:border-[#c46846] focus:outline-none text-xs text-[#f0f2f5] tabular-nums" />
+                  </label>
+
+                  <label>
+                    <span class="block text-[9.5px] uppercase tracking-[0.08em] text-[#5d6575] mb-1">Step ±</span>
+                    <input type="number" step="any" value="${ex.increment ?? 2.5}" data-ex-idx="${idx}" data-field="increment" class="ex-input w-full px-2 py-1.5 rounded-lg bg-[#171a21] border border-[#262b36] focus:border-[#c46846] focus:outline-none text-xs text-[#f0f2f5] tabular-nums" />
+                  </label>
+
+                  <label class="flex flex-col justify-end">
+                    <button
+                      type="button"
+                      data-ex-idx="${idx}"
+                      class="ex-rir-toggle tap-scale w-full py-1.5 rounded-lg border text-[11px] font-semibold ${
+                        ex.rir !== false
+                          ? 'bg-[rgba(196,104,70,0.14)] border-[rgba(196,104,70,0.4)] text-[#e08c6d]'
+                          : 'bg-[#171a21] border-[#262b36] text-[#5d6575]'
+                      }"
+                    >
+                      RIR: ${ex.rir !== false ? 'ON' : 'OFF'}
+                    </button>
+                  </label>
+                </div>
+
+                <!-- Second compact row: Short label, Muscles, Linked ID -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2.5 pt-2.5 border-t border-[#1c2029]">
+                  <label class="flex items-center gap-2">
+                    <span class="text-[10px] text-[#5d6575] shrink-0">Tab</span>
+                    <input type="text" value="${String(ex.short || '').replace(/"/g, '&quot;')}" data-ex-idx="${idx}" data-field="short" class="ex-input flex-1 min-w-0 px-2 py-1 rounded-lg bg-[#171a21] border border-[#232833] focus:border-[#c46846] focus:outline-none text-[11px] text-[#cbd5e1]" />
+                  </label>
+                  <label class="flex items-center gap-2">
+                    <span class="text-[10px] text-[#5d6575] shrink-0">Muscles</span>
+                    <input type="text" value="${String(ex.muscles || '').replace(/"/g, '&quot;')}" data-ex-idx="${idx}" data-field="muscles" placeholder="e.g. Bicep" class="ex-input flex-1 min-w-0 px-2 py-1 rounded-lg bg-[#171a21] border border-[#232833] focus:border-[#c46846] focus:outline-none text-[11px] text-[#cbd5e1]" />
+                  </label>
+                  <label class="flex items-center gap-2">
+                    <span class="text-[10px] text-[#5d6575] shrink-0">ID${sharedCount > 1 ? ` <span class="text-[#d17857]">(${sharedCount}×)</span>` : ''}</span>
+                    <input type="text" value="${String(ex.id || '').replace(/"/g, '&quot;')}" data-ex-idx="${idx}" data-field="id" class="ex-input flex-1 min-w-0 px-2 py-1 rounded-lg bg-[#171a21] border border-[#232833] focus:border-[#c46846] focus:outline-none text-[11px] font-mono text-[#8b93a5]" />
+                  </label>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Wire inputs
+        document.querySelectorAll('.ex-input').forEach((inp) => {
+          inp.addEventListener('change', () => {
+            const idx = Number(inp.getAttribute('data-ex-idx'));
+            const field = inp.getAttribute('data-field');
+            const ex = day.exercises[idx];
+            if (['defaultWeight', 'defaultReps', 'increment'].includes(field)) {
+              const num = parseFloat(inp.value);
+              ex[field] = Number.isNaN(num) ? 0 : num;
+            } else {
+              ex[field] = inp.value;
+              if (field === 'name' && (!ex.short || ex.short === 'New')) {
+                ex.short = autoShort(inp.value);
+              }
+            }
+            renderActiveDay();
+            renderQueuePreview();
+          });
+        });
+
+        document.querySelectorAll('.ex-group-select').forEach((sel) => {
+          sel.addEventListener('change', () => {
+            const idx = Number(sel.getAttribute('data-ex-idx'));
+            const [group, pairId] = sel.value.split('|');
+            day.exercises[idx].group = group;
+            day.exercises[idx].pairId = pairId || null;
+            renderQueuePreview();
+          });
+        });
+
+        document.querySelectorAll('.ex-rir-toggle').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-ex-idx'));
+            day.exercises[idx].rir = day.exercises[idx].rir === false;
+            renderActiveDay();
+          });
+        });
+
+        document.querySelectorAll('.ex-up-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-ex-idx'));
+            if (idx === 0) return;
+            const [item] = day.exercises.splice(idx, 1);
+            day.exercises.splice(idx - 1, 0, item);
+            renderActiveDay();
+            renderQueuePreview();
+          });
+        });
+
+        document.querySelectorAll('.ex-down-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-ex-idx'));
+            if (idx >= day.exercises.length - 1) return;
+            const [item] = day.exercises.splice(idx, 1);
+            day.exercises.splice(idx + 1, 0, item);
+            renderActiveDay();
+            renderQueuePreview();
+          });
+        });
+
+        document.querySelectorAll('.ex-del-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-ex-idx'));
+            day.exercises.splice(idx, 1);
+            renderDaysList();
+            renderActiveDay();
+            renderQueuePreview();
+          });
+        });
+
+        document.querySelectorAll('.ex-copy-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-ex-idx'));
+            openCopyModal(idx);
+          });
+        });
+      }
+
+      function renderQueuePreview() {
+        elPreviewWeekSelect.innerHTML = program.weeklySets
+          .map((cnt, idx) => `<option value="${idx}" ${idx === previewWeekIdx ? 'selected' : ''}>W${idx + 1} (${cnt} set${cnt === 1 ? '' : 's'})</option>`)
+          .join('');
+        if (previewWeekIdx >= program.weeklySets.length) previewWeekIdx = 0;
+
+        const day = program.days[activeDayIdx];
+        if (!day || day.exercises.length === 0) {
+          elQueuePreview.innerHTML = `<div class="text-[11px] text-[#5d6575] py-4 text-center">Add exercises to preview queue</div>`;
+          return;
+        }
+
+        const setCount = program.weeklySets[previewWeekIdx] || 1;
+        const queue = buildDayQueue(day.exercises, setCount);
+        elQueuePreview.innerHTML = queue
+          .map((item, qIdx) => {
+            const ex = day.exercises[item.exIdx];
+            return `
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-[#12151b] border border-[#222731]">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-[9.5px] font-semibold text-[#c46846] tabular-nums w-4">${qIdx + 1}.</span>
+                  <span class="text-[11px] text-[#f0f2f5] truncate">S${item.setIdx + 1} · ${ex.name}</span>
+                </div>
+                <span class="text-[10px] text-[#5d6575] tabular-nums shrink-0">${ex.defaultWeight}×${ex.defaultReps}</span>
+              </div>
+            `;
+          })
+          .join('');
+      }
+
+      function openCopyModal(exIdx) {
+        const day = program.days[activeDayIdx];
+        const ex = day.exercises[exIdx];
+        copySource = ex;
+        elCopyModalSubtitle.textContent = `Copies "${ex.name}" with the same ID (${ex.id}) so autofill links them.`;
+        elCopyTargetList.innerHTML = program.days
+          .map((d, dIdx) => `
+            <button
+              data-target-day="${dIdx}"
+              class="copy-target-btn tap-scale w-full text-left flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#12151b] border border-[#262b36] hover:border-[#c46846] text-xs font-medium text-[#f0f2f5]"
+            >
+              <span>D${d.dayNumber} · ${d.title}</span>
+              <span class="text-[10px] text-[#8b93a5]">${dIdx === activeDayIdx ? 'Current' : `${d.exercises.length} ex`}</span>
+            </button>
+          `)
+          .join('');
+        elCopyModal.classList.remove('hidden');
+
+        document.querySelectorAll('.copy-target-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetIdx = Number(btn.getAttribute('data-target-day'));
+            program.days[targetIdx].exercises.push(JSON.parse(JSON.stringify(copySource)));
+            elCopyModal.classList.add('hidden');
+            renderDaysList();
+            renderActiveDay();
+            renderQueuePreview();
+            showToast(`Copied to D${program.days[targetIdx].dayNumber}`);
+          });
+        });
+      }
+
+      function renderAll() {
+        renderHeaderStatus();
+        renderProgramSettings();
+        renderDaysList();
+        renderActiveDay();
+        renderQueuePreview();
+      }
+
+      // Event listeners
+      elProgramNameInput.addEventListener('change', () => {
+        program.name = elProgramNameInput.value.trim() || 'Workout Program';
+      });
+
+      elAddWeekBtn.addEventListener('click', () => {
+        const last = program.weeklySets[program.weeklySets.length - 1] || 3;
+        program.weeklySets.push(last);
+        program.weeks = program.weeklySets.length;
+        renderProgramSettings();
+        renderQueuePreview();
+      });
+
+      elRemoveWeekBtn.addEventListener('click', () => {
+        if (program.weeklySets.length <= 1) return;
+        program.weeklySets.pop();
+        program.weeks = program.weeklySets.length;
+        if (previewWeekIdx >= program.weeks) previewWeekIdx = program.weeks - 1;
+        renderProgramSettings();
+        renderQueuePreview();
+      });
+
+      elAddDayBtn.addEventListener('click', () => {
+        const n = program.days.length + 1;
+        program.days.push({ dayNumber: n, title: `DAY ${n}`, exercises: [] });
+        activeDayIdx = program.days.length - 1;
+        renderDaysList();
+        renderActiveDay();
+        renderQueuePreview();
+        showToast(`Added Day ${n}`);
+      });
+
+      elActiveDayTitleInput.addEventListener('change', () => {
+        program.days[activeDayIdx].title = elActiveDayTitleInput.value.trim() || `DAY ${activeDayIdx + 1}`;
+        renderDaysList();
+      });
+
+      elDuplicateDayBtn.addEventListener('click', () => {
+        const clone = JSON.parse(JSON.stringify(program.days[activeDayIdx]));
+        program.days.splice(activeDayIdx + 1, 0, clone);
+        renumberDays();
+        activeDayIdx += 1;
+        renderDaysList();
+        renderActiveDay();
+        renderQueuePreview();
+        showToast(`Duplicated as Day ${activeDayIdx + 1}`);
+      });
+
+      elDeleteDayBtn.addEventListener('click', () => {
+        if (program.days.length <= 1) {
+          showToast('Must keep at least 1 day');
+          return;
+        }
+        program.days.splice(activeDayIdx, 1);
+        renumberDays();
+        activeDayIdx = Math.max(0, Math.min(activeDayIdx, program.days.length - 1));
+        renderDaysList();
+        renderActiveDay();
+        renderQueuePreview();
+        showToast('Day removed');
+      });
+
+      elAddExerciseBtn.addEventListener('click', () => {
+        const day = program.days[activeDayIdx];
+        const randId = `ex-${Math.random().toString(36).slice(2, 7)}`;
+        day.exercises.push({
+          id: randId,
+          name: 'New Exercise',
+          short: 'New',
+          muscles: '',
+          group: 'STRAIGHT',
+          pairId: null,
+          defaultWeight: 20,
+          defaultReps: 10,
+          increment: 2.5,
+          rir: true
+        });
+        renderDaysList();
+        renderActiveDay();
+        renderQueuePreview();
+      });
+
+      elPreviewWeekSelect.addEventListener('change', () => {
+        previewWeekIdx = Number(elPreviewWeekSelect.value);
+        renderQueuePreview();
+      });
+
+      elHistoryModeBtn.addEventListener('click', () => {
+        preserveHistory = !preserveHistory;
+        renderHeaderStatus();
+        showToast(preserveHistory ? 'Will preserve logged history' : 'Will export clean template');
+      });
+
+      elCopyModalCancel.addEventListener('click', () => elCopyModal.classList.add('hidden'));
+      elCopyModal.addEventListener('click', (e) => { if (e.target === elCopyModal) elCopyModal.classList.add('hidden'); });
+
+      // Import JSON (supports both full backup & clean template)
+      elImportFileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (parsed && Array.isArray(parsed.weeks) && parsed.weeks.length) {
+              loadedBackupState = parsed;
+              preserveHistory = true;
+              program = extractProgramFromBackup(parsed);
+              activeDayIdx = 0;
+              previewWeekIdx = 0;
+              renderAll();
+              showToast('Backup loaded (history preserved)');
+            } else if (parsed && Array.isArray(parsed.days) && parsed.days.length) {
+              loadedBackupState = null;
+              preserveHistory = false;
+              program = parsed;
+              activeDayIdx = 0;
+              previewWeekIdx = 0;
+              renderAll();
+              showToast('Template loaded');
+            } else {
+              throw new Error('Unrecognized JSON format');
+            }
+          } catch (err) {
+            showToast('Invalid JSON file');
+            console.error(err);
+          } finally {
+            elImportFileInput.value = '';
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // Raw JSON Preview Modal
+      elRawJsonBtn.addEventListener('click', () => {
+        const payload = buildExportPayload();
+        elRawModalSubtitle.textContent = loadedBackupState && preserveHistory
+          ? 'Full backup snapshot with your edits merged into history'
+          : 'Clean template JSON ready for your tracker';
+        elRawJsonPre.textContent = JSON.stringify(payload, null, 2);
+        elRawModal.classList.remove('hidden');
+      });
+      elCloseRawModalBtn.addEventListener('click', () => elRawModal.classList.add('hidden'));
+      elRawModal.addEventListener('click', (e) => { if (e.target === elRawModal) elRawModal.classList.add('hidden'); });
+      elCopyRawJsonBtn.addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = elRawJsonPre.textContent;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('JSON copied');
+      });
+
+      // Export JSON download
+      elExportBtn.addEventListener('click', () => {
+        const payload = buildExportPayload();
+        const isMerged = Boolean(loadedBackupState && preserveHistory);
+        const safeName = slugify(program.name || 'workout');
+        const filename = isMerged
+          ? `${safeName}-with-history-${new Date().toISOString().slice(0, 10)}.json`
+          : `${safeName}-template-${new Date().toISOString().slice(0, 10)}.json`;
+
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(isMerged ? 'Exported with history' : 'Template exported');
+      });
+
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
