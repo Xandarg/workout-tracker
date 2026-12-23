@@ -523,16 +523,21 @@
           for (let d = startDay; d >= 0; d--) {
             const ex = week.days[d].exercises.find((e) => e.id === exId);
             if (!ex) continue;
-            for (let s = ex.sets.length - 1; s >= 0; s--) {
-              if (ex.sets[s].status === 'logged') {
-                return {
-                  weekNumber: week.weekNumber,
-                  dayNumber: week.days[d].dayNumber,
-                  weight: ex.sets[s].weight,
-                  reps: ex.sets[s].reps,
-                  rir: ex.sets[s].selectedRir
-                };
-              }
+            const loggedSets = ex.sets.filter((s) => s.status === 'logged');
+            if (loggedSets.length > 0) {
+              const first = loggedSets[0];
+              return {
+                weekNumber: week.weekNumber,
+                dayNumber: week.days[d].dayNumber,
+                weight: first.weight,
+                reps: first.reps,
+                rir: first.selectedRir,
+                sets: loggedSets.map((s) => ({
+                  weight: s.weight,
+                  reps: s.reps,
+                  rir: s.selectedRir
+                }))
+              };
             }
           }
         }
@@ -546,12 +551,13 @@
         day.exercises.forEach((ex) => {
           const prev = getPreviousPerformance(ex.id, weekIdx, dayIdx);
           if (prev) {
-            ex.sets.forEach((s) => {
+            ex.sets.forEach((s, idx) => {
               if (s.status === 'pending') {
-                s.weight = prev.weight;
-                s.reps = prev.reps;
-                if (prev.rir !== undefined && prev.rir !== null) {
-                  s.selectedRir = prev.rir;
+                const match = prev.sets[idx] || prev.sets[0];
+                s.weight = match.weight;
+                s.reps = match.reps;
+                if (match.rir !== undefined && match.rir !== null) {
+                  s.selectedRir = match.rir;
                 }
               }
             });
